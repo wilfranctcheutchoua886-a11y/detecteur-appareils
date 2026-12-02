@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Détecteur de tous appareils</title>
+<style>
+  :root{--g:#39ff14;--g2:#0a3d0a;--bg:#020a02}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{background:var(--bg);color:#d8ffd8;font-family:system-ui,sans-serif;min-height:100vh;padding:14px}
+  h1{font-size:20px;text-align:center;color:var(--g);text-shadow:0 0 8px var(--g);margin-bottom:4px}
+  .ver{text-align:center;font-size:12px;opacity:.6;margin-bottom:10px}
+  .radar{position:relative;width:min(84vw,340px);aspect-ratio:1;margin:8px auto}
+  canvas{width:100%;height:100%;border-radius:50%;box-shadow:0 0 25px #39ff1466}
+  .btns{display:flex;gap:8px;margin:12px 0}
+  button{flex:1;padding:13px 6px;border:1px solid var(--g);background:var(--g2);color:var(--g);
+    border-radius:12px;font-size:14px;font-weight:600}
+  button:active{background:var(--g);color:#000}
+  .card{background:#071a07;border:1px solid #1d5a1d;border-radius:12px;padding:10px;margin-top:10px}
+  .card h2{font-size:14px;color:var(--g);margin-bottom:6px}
+  .dev{display:flex;justify-content:space-between;padding:8px 4px;border-bottom:1px solid #123a12;font-size:14px}
+  .dev:last-child{border:0}
+  .tag{font-size:11px;opacity:.7}
+  .mag{font-size:30px;text-align:center;color:var(--g);font-weight:700}
+  .bar{height:10px;background:#123a12;border-radius:6px;overflow:hidden;margin-top:6px}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#39ff14,#ff3b30);transition:width .15s}
+  .note{font-size:12px;opacity:.65;margin-top:6px;line-height:1.4}
+  #msg{font-size:13px;text-align:center;min-height:18px;color:#ffd24a}
+</style>
+</head>
+<body>
+<h1>📡 Détecteur de tous appareils</h1>
+<div class="ver">Version 8.0 — compatible Android 8.0+ (Chrome)</div>
+
+<div class="radar"><canvas id="radar" width="680" height="680"></canvas></div>
+<div id="msg"></div>
+
+<div class="btns">
+  <button id="bBt">🔵 Bluetooth</button>
+  <button id="bMag">🧲 Magnétique</button>
+  <button id="bNet">📶 Réseau</button>
+</div>
+
+<div class="card">
+  <h2>Appareils détectés (<span id="n">0</span>)</h2>
+  <div id="list"><div class="note">Aucun appareil. Lance un scan.</div></div>
+</div>
+
+<div class="card">
+  <h2>Détecteur magnétique (appareils électroniques cachés)</h2>
+  <div class="mag"><span id="mv">--</span> µT</div>
+  <div class="bar"><i id="mb"></i></div>
+  <div class="note">Approche le téléphone lentement des objets : une forte hausse indique un composant électronique/aimant.</div>
+</div>
+
+<div class="card">
+  <h2>Réseau</h2>
+  <div id="net" class="note">—</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const cv=$('radar'),ctx=cv.getContext('2d'),W=cv.width,C=W/2;
+let angle=0,devices=[],blips=[];
+
+function msg(t){$('msg').textContent=t}
+
+/* ---------- Radar ---------- */
+function draw(){
+  ctx.clearRect(0,0,W,W);
+  ctx.fillStyle='#021a02';ctx.beginPath();ctx.arc(C,C,C-4,0,7);ctx.fill();
+  ctx.strokeStyle='#39ff1455';ctx.lineWidth=2;
+  for(let r=1;r<=4;r++){ctx.beginPath();ctx.arc(C,C,(C-6)*r/4,0,7);ctx.stroke()}
+  ctx.beginPath();ctx.moveTo(C,6);ctx.lineTo(C,W-6);ctx.moveTo(6,C);ctx.lineTo(W-6,C);ctx.stroke();
+  // balayage
+  const g=ctx.createConicGradient(angle,C,C);
+  g.addColorStop(0,'rgba(57,255,20,0.55)');g.addColorStop(.12,'rgba(57,255,20,0)');g.addColorStop(1,'rgba(57,255,20,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(C,C,C-6,0,7);ctx.fill();
+  // points
+  blips.forEach(b=>{
+    ctx.fillStyle='#39ff14';ctx.shadowColor='#39ff14';ctx.shadowBlur=12;
+    ctx.beginPath();ctx.arc(C+Math.cos(b.a)*b.r,C+Math.sin(b.a)*b.r,9,0,7);ctx.fill();ctx.shadowBlur=0;
+    ctx.fillStyle='#fff';ctx.font='22px sans-serif';
+    ctx.fillText(b.name.slice(0,12),C+Math.cos(b.a)*b.r+13,C+Math.sin(b.a)*b.r+6);
+  });
+  // centre
+  ctx.fillStyle='#39ff14';ctx.beginPath();ctx.arc(C,C,12,0,7);ctx.fill();
+  angle+=0.04;requestAnimationFrame(draw);
+}
+draw();
+
+function addDevice(name,type,id){
+  if(devices.find(d=>d.id===id))return;
+  devices.push({name,type,id});
+  blips.push({name,a:Math.random()*6.28,r:60+Math.random()*(C-110)});
+  render();
+}
+function render(){
+  $('n').textContent=devices.length;
+  $('list').innerHTML=devices.map(d=>
+    `<div class="dev"><span>${d.type==='BT'?'🔵':'📶'} ${d.name}</span><span class="tag">${d.type}</span></div>`
+  ).join('')||'<div class="note">Aucun appareil.</div>';
+}
+
+/* ---------- Bluetooth (Web Bluetooth) ---------- */
+$('bBt').onclick=async()=>{
+  if(!navigator.bluetooth){msg('Bluetooth non supporté : ouvre avec Chrome Android (HTTPS ou localhost).');return}
+  try{
+    msg('Recherche Bluetooth…');
+    const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true});
+    addDevice(d.name||'Appareil inconnu','BT',d.id);
+    msg('Appareil ajouté : '+(d.name||'inconnu'));
+  }catch(e){msg(e.name==='NotFoundError'?'Aucun appareil choisi.':'Erreur : '+e.message)}
+};
+
+/* ---------- Magnétomètre ---------- */
+let magOn=false,magMax=100;
+$('bMag').onclick=()=>{
+  if(magOn){msg('Détection magnétique déjà active.');return}
+  if(!('Magnetometer' in window)){msg('Capteur magnétique non disponible (Chrome Android requis).');return}
+  try{
+    const s=new Magnetometer({frequency:20});
+    s.onreading=()=>{
+      const v=Math.sqrt(s.x**2+s.y**2+s.z**2);
+      $('mv').textContent=v.toFixed(0);
+      $('mb').style.width=Math.min(100,v/magMax*100)+'%';
+      if(v>120&&navigator.vibrate)navigator.vibrate(60);
+    };
+    s.onerror=e=>msg('Capteur : '+e.error.message);
+    s.start();magOn=true;msg('Détection magnétique active.');
+  }catch(e){msg('Erreur capteur : '+e.message)}
+};
+
+/* ---------- Réseau ---------- */
+$('bNet').onclick=async()=>{
+  const c=navigator.connection||{};
+  $('net').innerHTML=
+    `État : ${navigator.onLine?'🟢 en ligne':'🔴 hors ligne'}<br>`+
+    `Type : ${c.effectiveType||'inconnu'}<br>`+
+    `Débit estimé : ${c.downlink?c.downlink+' Mb/s':'inconnu'}<br>`+
+    `Latence : ${c.rtt?c.rtt+' ms':'inconnue'}`;
+  addDevice('Ce téléphone','WIFI','self');
+  msg('Scan du réseau Wi-Fi en cours…');
+  try{
+    const r=await fetch('/api/network');
+    const d=await r.json();
+    (d.devices||[]).forEach(x=>addDevice(x.ip,'WIFI',x.mac));
+    $('net').innerHTML+=`<br>Hôte : ${d.host}<br>Appareils Wi-Fi trouvés : ${(d.devices||[]).length}`;
+    msg('Scan terminé : '+(d.devices||[]).length+' appareil(s) sur le réseau.');
+  }catch(e){msg('Serveur non joignable : lance "npm start" dans Spck.')}
+};
+</script>
+</body>
+</html>
